@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>自知 · 心理测量档案</title>
+<meta name="description" content="经过验证的心理学量表自测：ECR-R 亲密关系体验量表等。双维度计分、个性化解读、多次测量趋势对比。数据仅存于本地浏览器。">
+<meta name="color-scheme" content="light dark">
+<meta name="author" content="tianji">
+<link rel="stylesheet" href="assets/app.css">
+</head>
+<body>
+
+<header id="bar">
+  <button class="brand" data-nav="" aria-label="返回首页">
+    <span class="glyph" aria-hidden="true"><i></i><i></i></span>自知
+  </button>
+  <nav>
+    <button class="navbtn" data-nav="" data-route="">量表</button>
+    <button class="navbtn" data-nav="history" data-route="history">档案<span class="badge" id="histBadge" hidden></span></button>
+  </nav>
+  <button id="theme" class="iconbtn" type="button" aria-label="切换深色 / 浅色主题" title="切换主题">
+    <svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.4v2.3M12 19.3v2.3M4.2 4.2l1.7 1.7M18.1 18.1l1.7 1.7M2.4 12h2.3M19.3 12h2.3M4.2 19.8l1.7-1.7M18.1 5.9l1.7-1.7"/></svg>
+    <svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.6A8.6 8.6 0 0 1 9.4 3.5a8.6 8.6 0 1 0 11.1 11.1z"/></svg>
+  </button>
+</header>
+<div id="rail"><div id="railFill"></div></div>
+
+<main>
+  <div class="wrap">
+    <div id="app"></div>
+
+    <footer id="sitefoot">
+      <span>自知 · 心理测量档案</span>
+      <span>开发者 <a href="https://github.com/TianjiMeteor" rel="noopener">tianji</a> · 数据仅存于本地浏览器</span>
+    </footer>
+  </div>
+</main>
+
+<noscript>
+  <div style="max-width:680px;margin:80px auto;padding:0 20px;font-family:system-ui,sans-serif">
+    <h1 style="font-size:20px">需要启用 JavaScript</h1>
+    <p style="color:#6B7F8C">量表的作答、计分与本地存档全部在浏览器中完成，没有后端服务器，因此必须启用 JavaScript 才能使用。</p>
+  </div>
+</noscript>
+
+<script src="assets/scales/ecr-r.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

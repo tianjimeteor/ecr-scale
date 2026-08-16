@@ -1,0 +1,21 @@
+# 依赖与构建产物（本项目当前无构建步骤，预留）
+node_modules/
+dist/
+
+# 编辑器与系统
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# 临时文件
+.tmp-*
+*.log
+*.bak
+
+# 本地导出的个人档案：包含真实作答，不要提交
+*.json
+!package.json
+!.claude/launch.json
+自知-档案-*.json
