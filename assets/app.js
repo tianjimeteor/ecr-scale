@@ -9,36 +9,201 @@
   "use strict";
 
   /* ============ 存储 ============ */
-  const KEY = "zizhi.records.v1";
+  /* schema 2：记录自带量表版本与题库指纹。
+   *
+   * 为什么需要指纹：报告是拿「当前量表」给「历史作答」重新计分的。
+   * 只要题目顺序、反向标记或维度归属变过一次，旧记录就会被静默地
+   * 算成另一个分数——不报错，只是悄悄给出错误结论，而长期跟踪的
+   * 全部价值恰恰建立在历史可比上。指纹对不上时改用记录里存的
+   * 快照分数，并在界面上标出来。 */
+  const KEY = "zizhi.records.v2";
+  const KEY_V1 = "zizhi.records.v1";
   const THEME_KEY = "zizhi.theme";
+  const DEVICE_KEY = "zizhi.device";
+  const SCHEMA = 2;
+
+  const lsGet = function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } };
+  const lsSet = function (k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } };
+
+  const uid = function (p) {
+    return (p || "r") + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  };
+
+  /* 本机标识：将来多设备同步时用于合并，不含任何个人信息 */
+  const deviceId = (function () {
+    let d = lsGet(DEVICE_KEY);
+    if (!d) { d = uid("d"); lsSet(DEVICE_KEY, d); }
+    return d;
+  })();
+
+  /* FNV-1a 32 位：只用于侦测题库漂移，不是密码学用途 */
+  function hashStr(s) {
+    let h = 0x811c9dc5;
+    for (let i = 0; i < s.length; i++) {
+      h ^= s.charCodeAt(i);
+      h = (h + ((h << 1) + (h << 4) + (h << 7) + (h << 8) + (h << 24))) >>> 0;
+    }
+    return ("0000000" + h.toString(16)).slice(-8);
+  }
+
+  /* 题库指纹：题干 + 维度 + 反向标记 + 顺序，任何一项变了都会变 */
+  const hashCache = {};
+  function itemsHash(S) {
+    if (hashCache[S.id]) return hashCache[S.id];
+    const sig = S.items.map(function (it, i) {
+      return i + "|" + (it.t || (it.left + "↔" + it.right)) + "|" + it.dim + "|" + (it.rev ? 1 : 0);
+    }).join("\n") + "\n#" + S.points + "|" + S.dims.map(function (d) { return d.key; }).join(",");
+    return (hashCache[S.id] = hashStr(sig));
+  }
+
+  /* 记录的结果类型：v2 存在 cached 里，v1 迁移记录也已归一 */
+  function styleOf(rec) {
+    return (rec.cached && rec.cached.style) || rec.style;
+  }
+  /* 记录的分数（快照），供列表与趋势图使用 */
+  function scoresCache(rec) {
+    return (rec.cached && rec.cached.scores) || rec.scores || {};
+  }
+
+  /* 记录的分数是否还能用当前量表重算 */
+  function isFresh(rec) {
+    const S = window.SCALES[rec.scaleId];
+    if (!S) return false;
+    if (!rec.itemsHash) return false;          /* 迁移来的旧记录，来源不明 */
+    return rec.itemsHash === itemsHash(S);
+  }
+
+  /* 取分数：指纹一致就重算，否则用记录里的快照 */
+  function scoresOf(rec) {
+    const S = window.SCALES[rec.scaleId];
+    if (isFresh(rec)) return S.score(rec.ans);
+    return null;                                /* 调用方回退到 rec.cached */
+  }
 
   const store = {
     all: function () {
       try {
-        const raw = localStorage.getItem(KEY);
+        const raw = lsGet(KEY);
+        const list = raw ? JSON.parse(raw) : [];
+        if (!Array.isArray(list)) return [];
+        return list.filter(function (r) { return r && !r.deletedAt; });
+      } catch (e) { return []; }
+    },
+    /* 含墓碑，导出与将来的同步需要 */
+    raw: function () {
+      try {
+        const raw = lsGet(KEY);
         const list = raw ? JSON.parse(raw) : [];
         return Array.isArray(list) ? list : [];
       } catch (e) { return []; }
     },
     save: function (list) {
-      try { localStorage.setItem(KEY, JSON.stringify(list)); return true; }
-      catch (e) { alert("保存失败：浏览器存储空间不足或被禁用。"); return false; }
+      if (!lsSet(KEY, JSON.stringify(list))) {
+        alert("保存失败：浏览器存储空间不足，或处于隐私模式。请先到「档案」页导出备份。");
+        return false;
+      }
+      return true;
     },
-    add: function (rec) { const l = store.all(); l.push(rec); store.save(l); return rec; },
+    add: function (rec) { const l = store.raw(); l.push(rec); store.save(l); return rec; },
     get: function (id) { return store.all().find(function (r) { return r.id === id; }); },
-    remove: function (id) { store.save(store.all().filter(function (r) { return r.id !== id; })); },
-    clear: function () { store.save([]); },
-    /* 同一量表、按时间升序 */
+    /* 软删除：留墓碑，将来同步时才知道「这条是删了」而不是「这台设备还没有」 */
+    remove: function (id) {
+      const l = store.raw();
+      const r = l.find(function (x) { return x.id === id; });
+      if (r) { r.deletedAt = new Date().toISOString(); r.updatedAt = r.deletedAt; }
+      store.save(l);
+    },
+    clear: function () {
+      const now = new Date().toISOString();
+      store.save(store.raw().map(function (r) {
+        if (!r.deletedAt) { r.deletedAt = now; r.updatedAt = now; }
+        return r;
+      }));
+    },
+    purge: function () { store.save([]); },
     forScale: function (scaleId) {
       return store.all()
         .filter(function (r) { return r.scaleId === scaleId; })
-        .sort(function (a, b) { return new Date(a.at) - new Date(b.at); });
+        .sort(function (a, b) { return new Date(a.takenAt) - new Date(b.takenAt); });
     }
   };
 
-  const uid = function () {
-    return "r" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-  };
+  /* ---- v1 → v2 迁移：只跑一次 ---- */
+  (function migrate() {
+    if (lsGet(KEY)) return;
+    const old = lsGet(KEY_V1);
+    if (!old) return;
+    let list;
+    try { list = JSON.parse(old); } catch (e) { return; }
+    if (!Array.isArray(list) || !list.length) return;
+    const now = new Date().toISOString();
+    const out = list.map(function (r) {
+      const S = window.SCALES[r.scaleId];
+      let cached = { scores: r.scores, style: r.style };
+      return {
+        id: r.id, schema: SCHEMA,
+        scaleId: r.scaleId,
+        scaleVersion: S ? (S.version || "unknown") : "unknown",
+        /* 迁移记录无法确认当时的题库，指纹留空 = 一律用快照分数 */
+        itemsHash: null, migrated: true,
+        takenAt: r.at, createdAt: r.at, updatedAt: now, deletedAt: null,
+        deviceId: deviceId,
+        ans: r.ans, durationMs: null, quality: null, note: "",
+        cached: cached
+      };
+    });
+    if (store.save(out)) {
+      try { localStorage.setItem(KEY_V1 + ".backup", old); localStorage.removeItem(KEY_V1); } catch (e) {}
+    }
+  })();
+
+  /* 把导入的记录整形成 schema 2。v1 备份、别的设备导出的都能吃 */
+  function normalize(r) {
+    const takenAt = r.takenAt || r.at || new Date().toISOString();
+    return {
+      id: r.id,
+      schema: SCHEMA,
+      scaleId: r.scaleId,
+      scaleVersion: r.scaleVersion || "unknown",
+      /* v1 没有指纹，留空表示「来源不明，只信快照」 */
+      itemsHash: r.itemsHash || null,
+      migrated: r.itemsHash ? !!r.migrated : true,
+      takenAt: takenAt,
+      createdAt: r.createdAt || takenAt,
+      updatedAt: r.updatedAt || takenAt,
+      deletedAt: r.deletedAt || null,
+      deviceId: r.deviceId || "imported",
+      ans: r.ans.slice(),
+      durationMs: r.durationMs != null ? r.durationMs : null,
+      quality: r.quality || null,
+      note: r.note || "",
+      cached: r.cached || { scores: r.scores, style: r.style }
+    };
+  }
+
+  /* ---- 作答质量信号 ----
+   * 不是为了评判用户，是为了让「这次结果可信度多高」变成可见的信息，
+   * 也为将来汇总常模时过滤掉无效作答。 */
+  function qualityOf(S, ans, durationMs) {
+    const n = ans.length;
+    const mid = (1 + S.points) / 2;
+    let same = 1, sameRun = 1, atMid = 0;
+    for (let i = 0; i < n; i++) {
+      if (ans[i] === mid) atMid++;
+      if (i > 0) {
+        if (ans[i] === ans[i - 1]) { sameRun++; same = Math.max(same, sameRun); }
+        else sameRun = 1;
+      }
+    }
+    const perItem = durationMs ? durationMs / n : null;
+    return {
+      longestRun: same,
+      straightLining: same >= Math.max(8, Math.round(n * 0.4)),
+      midpointRatio: +(atMid / n).toFixed(3),
+      msPerItem: perItem ? Math.round(perItem) : null,
+      tooFast: perItem != null && perItem < 1200
+    };
+  }
 
   /* ============ 工具 ============ */
   const $ = function (s, r) { return (r || document).querySelector(s); };
@@ -138,7 +303,7 @@
 
   /* ============ 视图：首页 ============ */
   function viewHome() {
-    const recs = store.all().sort(function (a, b) { return new Date(b.at) - new Date(a.at); });
+    const recs = store.all().sort(function (a, b) { return new Date(b.takenAt) - new Date(a.takenAt); });
     const list = scales();
 
     app.innerHTML =
@@ -162,11 +327,11 @@
           recs.slice(0, 3).map(function (r) {
             const S = window.SCALES[r.scaleId];
             if (!S) return "";
-            const st = S.styles[r.style];
+            const st = S.styles[styleOf(r)];
             return '<button class="recentrow" data-open="' + r.id + '">' +
               '<span class="dot" style="background:' + st.color + '"></span>' +
               '<span class="t"><b>' + esc(st.name) + '</b> · ' + esc(S.short) + '</span>' +
-              '<span class="d">' + fmtDate(r.at) + '</span>' +
+              '<span class="d">' + fmtDate(r.takenAt) + '</span>' +
             '</button>';
           }).join("") +
         '</div>' +
@@ -220,6 +385,7 @@
     const per = S.perPage;
     const pages = Math.ceil(S.items.length / per);
     let page = -1; /* -1 = 说明页 */
+    let startedAt = null;
 
     render();
 
@@ -254,7 +420,9 @@
             '</div>' +
           '</div>' +
         '</section>';
-      $("#begin").addEventListener("click", function () { page = 0; render(); });
+      $("#begin").addEventListener("click", function () {
+        startedAt = Date.now(); page = 0; render();
+      });
       $("#back").addEventListener("click", function () { go("#/"); });
     }
 
@@ -344,9 +512,21 @@
     }
     function finish() {
       const r = S.score(ans);
+      const now = new Date().toISOString();
+      const style = S.classify(r.scores);
       const rec = {
-        id: uid(), scaleId: S.id, at: new Date().toISOString(),
-        ans: ans.slice(), scores: r.scores, style: S.classify(r.scores)
+        id: uid(), schema: SCHEMA,
+        scaleId: S.id,
+        scaleVersion: S.version || "unknown",
+        itemsHash: itemsHash(S),
+        takenAt: now, createdAt: now, updatedAt: now, deletedAt: null,
+        deviceId: deviceId,
+        ans: ans.slice(),
+        durationMs: startedAt ? Date.now() - startedAt : null,
+        quality: qualityOf(S, ans, startedAt ? Date.now() - startedAt : null),
+        note: "",
+        /* 快照：题库将来若变动，这份分数仍然可读 */
+        cached: { scores: r.scores, style: style }
       };
       store.add(rec);
       go("#/report/" + rec.id);
@@ -448,6 +628,31 @@
     }
   };
 
+  /* 作答质量提示：不是评判，是让「这次结果可信度多高」变成可见信息 */
+  function qualityNote(rec) {
+    const q = rec.quality;
+    if (!q) return "";
+    const flags = [];
+    if (q.straightLining) {
+      flags.push("有连续 " + q.longestRun + " 题选了同一个选项。连续相同的作答通常意味着注意力已经离开题目，" +
+        "这会让分数向中间收拢，拉平本来存在的差异。");
+    }
+    if (q.tooFast) {
+      flags.push("平均每题只用了 " + (q.msPerItem / 1000).toFixed(1) + " 秒。" +
+        "读完题干并做出判断一般需要更久，这次的结果建议只当参考。");
+    }
+    if (q.midpointRatio > 0.6) {
+      flags.push("有 " + Math.round(q.midpointRatio * 100) + "% 的题选了中间档。" +
+        "中间档过多时，各维度分数会互相靠拢，排名和归类都会失去区分度。");
+    }
+    if (!flags.length) return "";
+    return '<section class="sec reveal"><div class="note warn">' +
+      '<b>关于这次作答本身。</b>系统注意到以下情况，它们会影响结果的可信度：<br><br>' +
+      flags.map(function (f) { return "· " + f; }).join("<br><br>") +
+      '<br><br>这条提示只存在你自己的设备上，不会上传，也不影响记录保存。' +
+      '</div></section>';
+  }
+
   /* ============ 视图：报告 ============ */
   function viewReport(args) {
     const rec = store.get(args[0]);
@@ -455,8 +660,12 @@
     const S = window.SCALES[rec.scaleId];
     if (!S) return go("#/");
 
-    const r = S.score(rec.ans);
-    const St = S.styles[rec.style];
+    /* 题库指纹一致才重算；否则只用记录里的快照分数 */
+    const live = scoresOf(rec);
+    const stale = !live;
+    const r = live || { scores: (rec.cached && rec.cached.scores) || {}, by: {}, a: [], v: [] };
+    const styleKey = styleOf(rec);
+    const St = S.styles[styleKey] || S.styles[Object.keys(S.styles)[0]];
 
     const hist = store.forScale(S.id);
     const myIdx = hist.findIndex(function (x) { return x.id === rec.id; });
@@ -466,7 +675,7 @@
     const meters = S.dims.map(function (d) {
       const min = d.min != null ? d.min : 1, max = d.max != null ? d.max : S.points;
       const val = r.scores[d.key];
-      const prevVal = prev ? prev.scores[d.key] : null;
+      const prevVal = prev ? scoresCache(prev)[d.key] : null;
       let delta = "";
       if (prevVal != null) {
         const dv = val - prevVal;
@@ -502,8 +711,8 @@
     }).join("");
 
     /* --- 量表自己提供的分节 --- */
-    const ctx = { rec: rec, S: S, r: r, St: St, prev: prev, H: H };
-    const sections = (S.sections ? S.sections(ctx) : []).map(function (s) {
+    const ctx = { rec: rec, S: S, r: r, St: St, prev: prev, H: H, styleKey: styleKey, stale: stale };
+    const sections = (S.sections && !stale ? S.sections(ctx) : []).map(function (s) {
       return '<section class="sec reveal">' +
         (s.eyebrow ? '<div class="eyebrow">' + esc(s.eyebrow) + '</div>' : "") +
         (s.title ? '<h2>' + esc(s.title) + '</h2>' : "") +
@@ -517,16 +726,21 @@
     }).join("<br><br>");
 
     app.innerHTML =
+      (stale ? '<div class="stalebar">' +
+        '<b>这条记录来自旧版量表。</b>题库或计分方式在这次作答之后改动过，' +
+        '因此下面显示的是<b>当时存下的分数快照</b>，而不是用现在的量表重算的结果。' +
+        '需要可比的最新数据，请重新测一次。</div>' : "") +
       '<section class="rhead">' +
         '<div class="styleline"><span class="dot" style="background:' + St.color + '"></span>' +
           esc(S.short) + ' · ' + esc(St.tag) + '</div>' +
         '<h1>' + esc(St.name) + ' <span style="font-family:var(--mono);font-size:15px;color:var(--muted);letter-spacing:.04em">' + esc(St.en) + '</span></h1>' +
         '<p class="lead" style="color:var(--muted);font-size:14.5px;max-width:56ch;margin-top:8px">' +
-          '测于 ' + fmtDate(rec.at) +
-          (prev ? '，上一次是 ' + fmtDate(prev.at) + '，下方标出了变化。' : '。这是你的第一次记录，再测一次就能看到变化轨迹。') +
+          '测于 ' + fmtDate(rec.takenAt) +
+          (prev ? '，上一次是 ' + fmtDate(prev.takenAt) + '，下方标出了变化。' : '。这是你的第一次记录，再测一次就能看到变化轨迹。') +
         '</p>' +
       '</section>' +
       '<div class="card"><div class="meters">' + meters + '</div></div>' +
+      qualityNote(rec) +
       sections +
       (disclaimer ? '<section class="sec reveal"><div class="note">' + disclaimer + '</div></section>' : "") +
       '<div class="foot">' +
@@ -554,7 +768,7 @@
 
   /* ============ 视图：档案 ============ */
   function viewHistory() {
-    const all = store.all().sort(function (a, b) { return new Date(b.at) - new Date(a.at); });
+    const all = store.all().sort(function (a, b) { return new Date(b.takenAt) - new Date(a.takenAt); });
 
     if (!all.length) {
       app.innerHTML =
@@ -588,19 +802,21 @@
         return (asc.length >= 2 ? '<div class="trend reveal">' + trendSvg(S, asc) + '</div>' : "") +
           '<div class="hlist">' +
             groups[sid].map(function (r, i) {
-              const st = S.styles[r.style];
+              const st = S.styles[styleOf(r)];
               const idx = asc.findIndex(function (x) { return x.id === r.id; });
               const before = idx > 0 ? asc[idx - 1] : null;
               return '<div class="hrow">' +
                 '<span class="idx">#' + (idx + 1) + '</span>' +
                 '<button class="main" data-open="' + r.id + '">' +
                   '<span class="style"><span class="dot" style="background:' + st.color + '"></span>' + esc(st.name) + '</span>' +
-                  '<span class="when">' + fmtDate(r.at) + ' · ' + esc(S.short) + '</span>' +
+                  '<span class="when">' + fmtDate(r.takenAt) + ' · ' + esc(S.short) + '</span>' +
                 '</button>' +
                 '<span class="nums">' +
                   (S.historyDims || S.dims).slice(0, 3).map(function (d) {
-                    const v = r.scores[d.key];
-                    const b = before ? before.scores[d.key] : null;
+                    const v = scoresCache(r)[d.key];
+                    const b = before ? scoresCache(before)[d.key] : null;
+                    /* 记录可能来自缺少该维度的旧版量表，缺就留空而不是让整页崩掉 */
+                    if (v == null) return '<span><u>' + esc(d.short || d.name) + '</u>—</span>';
                     return '<span><u>' + esc(d.short || d.name) + '</u>' +
                       (Number.isInteger(v) ? v : v.toFixed(2)) + arrow(v, b) + '</span>';
                   }).join('') +
@@ -619,7 +835,24 @@
       '</div></section>';
 
     $("#export").addEventListener("click", function () {
-      const blob = new Blob([JSON.stringify({ app: "zizhi", version: 1, exportedAt: new Date().toISOString(), records: store.all() }, null, 2)], { type: "application/json" });
+      /* 自描述备份：连量表快照一起带走，日后题库改了也还原得回来 */
+      const recs = store.raw();
+      const used = {};
+      recs.forEach(function (r) { used[r.scaleId] = true; });
+      const payload = {
+        app: "zizhi", schema: SCHEMA, exportedAt: new Date().toISOString(),
+        deviceId: deviceId, count: recs.length,
+        scales: Object.keys(used).map(function (id) {
+          const S = window.SCALES[id];
+          if (!S) return { id: id, missing: true };
+          return { id: id, name: S.name, short: S.short, version: S.version || "unknown",
+                   itemsHash: itemsHash(S), points: S.points,
+                   dims: S.dims.map(function (d) { return { key: d.key, name: d.name, min: d.min, max: d.max }; }),
+                   items: S.items.map(function (it) { return it.t || (it.left + " ↔ " + it.right); }) };
+        }),
+        records: recs
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
       a.download = "自知-档案-" + new Date().toISOString().slice(0, 10) + ".json";
@@ -635,13 +868,23 @@
           const data = JSON.parse(fr.result);
           const incoming = Array.isArray(data) ? data : data.records;
           if (!Array.isArray(incoming)) throw new Error("格式不符");
-          const have = store.all(), ids = new Set(have.map(function (r) { return r.id; }));
-          let added = 0;
+          const have = store.raw();
+          const byId = {};
+          have.forEach(function (r) { byId[r.id] = r; });
+          let added = 0, updated = 0, skipped = 0;
           incoming.forEach(function (r) {
-            if (r && r.id && r.scaleId && Array.isArray(r.ans) && !ids.has(r.id)) { have.push(r); added++; }
+            if (!r || !r.id || !r.scaleId || !Array.isArray(r.ans)) { skipped++; return; }
+            const rec = normalize(r);
+            const cur = byId[rec.id];
+            if (!cur) { have.push(rec); byId[rec.id] = rec; added++; return; }
+            /* 同一条记录以 updatedAt 较新的为准，删除也是一种更新 */
+            if (new Date(rec.updatedAt || 0) > new Date(cur.updatedAt || 0)) {
+              Object.keys(rec).forEach(function (k) { cur[k] = rec[k]; });
+              updated++;
+            } else skipped++;
           });
           store.save(have);
-          alert("已导入 " + added + " 条新记录" + (incoming.length - added ? "，跳过 " + (incoming.length - added) + " 条重复或无效记录。" : "。"));
+          alert("导入完成：新增 " + added + " 条，更新 " + updated + " 条，跳过 " + skipped + " 条。");
           route();
         } catch (err) { alert("导入失败：文件不是有效的档案 JSON。"); }
       };
@@ -696,18 +939,18 @@
 
     /* 线与点 */
     S.dims.forEach(function (d) {
-      const pts = asc.map(function (r, i) { return x(i) + "," + y(r.scores[d.key]); });
+      const pts = asc.map(function (r, i) { return x(i) + "," + y(scoresCache(r)[d.key]); });
       g += '<polyline class="ln" points="' + pts.join(" ") + '" stroke="' + d.color + '"/>';
       asc.forEach(function (r, i) {
-        const v = r.scores[d.key];
+        const v = scoresCache(r)[d.key];
         g += '<circle class="pt" cx="' + x(i) + '" cy="' + y(v) + '" r="3.6" fill="' + d.color + '"><title>' +
-             d.name + " " + (Number.isInteger(v) ? v : v.toFixed(2)) + " · " + fmtDate(r.at) + '</title></circle>';
+             d.name + " " + (Number.isInteger(v) ? v : v.toFixed(2)) + " · " + fmtDate(r.takenAt) + '</title></circle>';
       });
     });
 
     asc.forEach(function (r, i) {
       const showIt = i === 0 || i === asc.length - 1 || asc.length <= 4;
-      if (showIt) g += '<text class="xl" x="' + x(i) + '" y="' + (HH - 8) + '" text-anchor="middle">' + fmtDay(r.at) + '</text>';
+      if (showIt) g += '<text class="xl" x="' + x(i) + '" y="' + (HH - 8) + '" text-anchor="middle">' + fmtDay(r.takenAt) + '</text>';
     });
 
     return '<div class="tlegend">' +

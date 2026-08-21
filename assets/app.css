@@ -413,6 +413,14 @@ main{padding-top:var(--bar)}
   .srow .fd{grid-column:1/3}
 }
 
+/* 陈旧记录横幅：题库变过，分数只能用快照 */
+.stalebar{
+  margin:16px 0 -18px;padding:14px 18px;border-radius:5px;font-size:13.5px;line-height:1.8;
+  background:var(--anx-soft);border:1px solid var(--anx);color:var(--ink-2)
+}
+.stalebar b{color:var(--ink)}
+.note.warn{border-color:var(--anx);background:var(--anx-soft)}
+
 /* ---------------- site footer ---------------- */
 #sitefoot{
   border-top:1px solid var(--rule-soft);margin-top:70px;padding:26px 0 0;

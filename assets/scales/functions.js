@@ -142,6 +142,7 @@ window.SCALES = window.SCALES || {};
 
   window.SCALES["functions"] = {
     id: "functions",
+    version: "0.1.0",
     name: "认知功能部署量表",
     short: "功能剖面",
     en: "Cognitive Function Deployment — Exploratory",
@@ -191,7 +192,7 @@ window.SCALES = window.SCALES || {};
     },
 
     summarize: function (rec) {
-      return STYLES[rec.style].name;
+      return STYLES[rec.cached ? rec.cached.style : rec.style].name;
     },
 
     sections: function (ctx) {

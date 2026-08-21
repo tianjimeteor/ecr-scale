@@ -146,6 +146,7 @@ const DIMTEXT={
 
   window.SCALES["ecr-r"] = {
     id: "ecr-r",
+    version: "1.0.0",
     name: "亲密关系体验量表",
     short: "ECR-R",
     en: "Experiences in Close Relationships–Revised",
@@ -210,8 +211,9 @@ const DIMTEXT={
           title: "你在依恋空间中的位置",
           lead: "横轴为回避，纵轴为焦虑；交叉点是一般人群的平均水平。" +
                 (prev ? "浅色小点是你上一次的位置。" : ""),
-          html: H.quadrant(S, r.scores, ctx.rec.style,
-                           prev ? prev.scores : null, prev ? prev.style : null)
+          html: H.quadrant(S, r.scores, ctx.styleKey,
+                           prev ? (prev.cached ? prev.cached.scores : prev.scores) : null,
+                           prev ? (prev.cached ? prev.cached.style : prev.style) : null)
         },
         {
           eyebrow: "关系图景",
@@ -254,7 +256,7 @@ const DIMTEXT={
 
     /* 结果卡片上的一句话摘要（历史列表用） */
     summarize: function (result) {
-      return STYLES[result.style].name + " · 焦虑 " + result.scores.a.toFixed(2) + " / 回避 " + result.scores.v.toFixed(2);
+      return STYLES[result.cached ? result.cached.style : result.style].name + " · 焦虑 " + result.scores.a.toFixed(2) + " / 回避 " + result.scores.v.toFixed(2);
     }
   };
 })();

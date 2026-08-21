@@ -174,6 +174,7 @@ window.SCALES = window.SCALES || {};
 
   window.SCALES["oejts"] = {
     id: "oejts",
+    version: "1.0.0",
     name: "荣格类型量表",
     short: "OEJTS",
     en: "Open Extended Jungian Type Scales 1.2",
@@ -221,11 +222,12 @@ window.SCALES = window.SCALES || {};
     },
 
     summarize: function (rec) {
-      return rec.style + " · " + STYLES[rec.style].name;
+      const k = rec.cached ? rec.cached.style : rec.style;
+      return k + " · " + STYLES[k].name;
     },
 
     sections: function (ctx) {
-      const S = ctx.S, r = ctx.r, St = ctx.St, H = ctx.H, code = ctx.rec.style;
+      const S = ctx.S, r = ctx.r, St = ctx.St, H = ctx.H, code = ctx.styleKey;
 
       /* 贴近中点的维度：字母不稳定，必须说出来 */
       const shaky = DIMS.filter(function (d) { return Math.abs(r.scores[d.key] - MID) <= 2; });
