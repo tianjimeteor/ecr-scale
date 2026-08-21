@@ -269,8 +269,17 @@
     "": viewHome,
     "test": viewTest,
     "report": viewReport,
-    "history": viewHistory
+    "history": viewHistory,
+    "fun": viewFun
   };
+
+  /* 趣味模式：切换 body 主题类与作品主题色（--wa）。
+   * 正经量表不受影响；每次路由先复位，趣味视图自行开启。 */
+  function funMode(on, accent) {
+    document.body.classList.toggle("funmode", !!on);
+    if (on && accent) document.body.style.setProperty("--wa", accent);
+    else document.body.style.removeProperty("--wa");
+  }
 
   /* 目标与当前哈希相同时不会触发 hashchange，需手动重绘 */
   function go(hash) {
@@ -283,6 +292,7 @@
     const parts = location.hash.replace(/^#\/?/, "").split("/").filter(Boolean);
     const fn = routes[parts[0] || ""] || viewHome;
     app.innerHTML = "";
+    funMode(false);
     setRail(0);
     fn(parts.slice(1));
     syncNav(parts[0] || "");
@@ -304,7 +314,9 @@
   /* ============ 视图：首页 ============ */
   function viewHome() {
     const recs = store.all().sort(function (a, b) { return new Date(b.takenAt) - new Date(a.takenAt); });
-    const list = scales();
+    /* 首页只列正式量表；带 category 的（如趣味测评）归入各自的子页面 */
+    const list = scales().filter(function (S) { return !S.category; });
+    const fun = scales().filter(function (S) { return S.category === "fun"; });
 
     app.innerHTML =
       '<section class="hero">' +
@@ -368,6 +380,26 @@
         '</div>' +
       '</section>' +
 
+      (fun.length ?
+      '<section class="sec reveal">' +
+        '<div class="eyebrow">趣味向</div>' +
+        '<h2>换个轻松的测法</h2>' +
+        '<p class="lead">正经量表之外的甜点区：从喜欢的作品里抽出核心维度，看看你和哪个角色最像。</p>' +
+        '<button class="funentry" data-go="fun">' +
+          '<span>' +
+            '<span class="eyebrow" style="color:var(--accent)">Character Resonance</span>' +
+            '<h3>二次元角色相似度测评</h3>' +
+            '<p class="desc">把角色标定成多维坐标，与你的作答逐维对比，全员给出相似度百分比。</p>' +
+            '<span class="works">' +
+              fun.map(function (S) {
+                return '<span><i style="background:' + S.accent + '"></i>' + esc(S.work) + '</span>';
+              }).join("") +
+            '</span>' +
+          '</span>' +
+          '<span class="arrow">→</span>' +
+        '</button>' +
+      '</section>' : "") +
+
       '<section class="sec reveal">' +
         '<div class="note">' +
           '<b>关于隐私。</b>所有作答与结果只写入这台设备浏览器的 localStorage，不会上传到任何服务器——这个站点没有后端。清除浏览器数据或换设备，记录就没了，需要保留请到「档案」页导出 JSON。' +
@@ -376,10 +408,67 @@
 
   }
 
+  /* ============ 视图：趣味测评索引 ============ */
+  function viewFun() {
+    const list = scales().filter(function (S) { return S.category === "fun"; });
+    if (!list.length) return go("#/");
+    funMode(true, null);
+
+    const nChars = list.reduce(function (a, S) { return a + (S.characters || []).length; }, 0);
+    const av = (window.FUN && window.FUN.avatar) || function () { return ""; };
+
+    app.innerHTML =
+      '<section class="funhero">' +
+        '<div class="eyebrow">趣味向 · Character Resonance</div>' +
+        '<h1>你和哪个<span class="grad">角色</span>最像？<span class="spark" aria-hidden="true">✦</span></h1>' +
+        '<p class="sub">从每部作品里抽出六个核心维度，把主要角色标定成坐标，再看你的作答落在离谁最近的地方。不是「测你是谁」，是把你放进那个世界里比一比。</p>' +
+        '<div class="funstats">' +
+          '<span><b>' + list.length + '</b>部作品</span>' +
+          '<span><b>' + nChars + '</b>位角色</span>' +
+          '<span><b>6</b>维坐标</span>' +
+          '<span><b>全员</b>相似度</span>' +
+        '</div>' +
+      '</section>' +
+
+      '<div class="workgrid">' +
+        list.map(function (S) {
+          const n = store.forScale(S.id).length;
+          return '<div class="workcard reveal" style="--wa:' + S.accent + '">' +
+            '<div class="wtop">' +
+              '<div>' +
+                (S.jp ? '<div class="wjp">' + esc(S.jp) + '</div>' : "") +
+                '<h3>' + esc(S.work) + '</h3>' +
+              '</div>' +
+              '<span class="wtag">' + esc(S.short) + '</span>' +
+            '</div>' +
+            '<p class="desc">' + S.blurb + '</p>' +
+            '<div class="wroster">' +
+              (S.characters || []).map(function (c) {
+                return '<span class="rchip" title="' + esc(c.tag) + '">' + av(c, "sm") + esc(c.name) + '</span>';
+              }).join("") +
+            '</div>' +
+            '<div class="wfoot">' +
+              '<span class="facts"><span>' + S.items.length + ' 题</span><span>' + S.minutes + ' 分钟</span>' +
+                (n ? '<span style="color:var(--wa)">已测 ' + n + ' 次</span>' : "") + '</span>' +
+              '<button class="btn wbtn" data-start="' + S.id + '">开始测评</button>' +
+            '</div>' +
+          '</div>';
+        }).join("") +
+      '</div>' +
+
+      '<section class="sec reveal">' +
+        '<div class="note">' +
+          '<b>先说清楚。</b>这一区是娱乐向内容，不是心理测量：维度选取与角色坐标都是本站的主观设定，没有任何学术依据。相似度低不代表你不喜欢那个角色，更不代表角色不好。<br><br>' +
+          '<b>版权。</b>角色与作品的一切权利归原作者及相关权利方所有。本站不存储任何原作图像——角色头像经由 Bangumi 番组计划的公开 API 引用自外部，百科链接指向外部条目。结果同样只存在本机。' +
+        '</div>' +
+      '</section>';
+  }
+
   /* ============ 视图：作答 ============ */
   function viewTest(args) {
     const S = window.SCALES[args[0]];
     if (!S) return go("#/");
+    if (S.category === "fun") funMode(true, S.accent);
 
     const ans = new Array(S.items.length).fill(null);
     const per = S.perPage;
@@ -659,6 +748,7 @@
     if (!rec) return go("#/");
     const S = window.SCALES[rec.scaleId];
     if (!S) return go("#/");
+    if (S.category === "fun") funMode(true, S.accent);
 
     /* 题库指纹一致才重算；否则只用记录里的快照分数 */
     const live = scoresOf(rec);

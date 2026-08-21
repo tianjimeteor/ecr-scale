@@ -18,6 +18,7 @@
   --anx:#B4553A; --anx-soft:#F4E2DB;
   --avo:#2F6F6B; --avo-soft:#DCEAE8;
   --secure:#4C7038; --fearful:#6A5188;
+  --rose:#A85472; --amber:#A8762B; --sky:#3E6FA3;
   --danger:#A33B32;
   --grid:rgba(20,30,39,.055);
   --shadow-1:0 1px 2px rgba(20,30,39,.05);
@@ -42,6 +43,7 @@
     --anx:#E0906F; --anx-soft:#3A281F;
     --avo:#69B3AC; --avo-soft:#1B322F;
     --secure:#8FB771; --fearful:#A992CC;
+    --rose:#CE8FA6; --amber:#D2A85C; --sky:#82AFD9;
     --danger:#E0796D;
     --grid:rgba(228,235,239,.06);
     --shadow-1:0 1px 2px rgba(0,0,0,.4);
@@ -57,6 +59,7 @@
   --anx:#E0906F; --anx-soft:#3A281F;
   --avo:#69B3AC; --avo-soft:#1B322F;
   --secure:#8FB771; --fearful:#A992CC;
+  --rose:#CE8FA6; --amber:#D2A85C; --sky:#82AFD9;
   --danger:#E0796D;
   --grid:rgba(228,235,239,.06);
   --shadow-1:0 1px 2px rgba(0,0,0,.4);
@@ -420,6 +423,167 @@ main{padding-top:var(--bar)}
 }
 .stalebar b{color:var(--ink)}
 .note.warn{border-color:var(--anx);background:var(--anx-soft)}
+
+/* ---------------- 趣味测评 ----------------
+ * 二次元感来自作品主题色（--wa）、圆润的组件形态与角色头像，
+ * 依然沿用站内的字族与卡片语言。body.funmode 时全站强调色
+ * 切换为当前作品的主题色，正经量表不受影响。 */
+
+/* --- 趣味模式全局换色 --- */
+body.funmode #railFill{background:var(--wa,var(--accent))}
+body.funmode .btn{background:var(--wa,var(--accent));border-color:var(--wa,var(--accent))}
+body.funmode .btn-ghost{background:transparent;color:var(--ink-2);border-color:var(--rule)}
+body.funmode .card{border-top:2px solid var(--wa,transparent);border-radius:10px}
+body.funmode .item .n{color:var(--wa,var(--faint))}
+body.funmode .item .n::before{content:"Q"}
+body.funmode .scale label{border-radius:11px}
+body.funmode .scale label:hover{border-color:var(--wa,var(--accent))}
+body.funmode .scale label:has(input:checked){background:var(--wa,var(--accent));border-color:var(--wa,var(--accent))}
+body.funmode .scale label:has(input:checked) .v{color:var(--wa,var(--accent))}
+body.funmode .rhead .styleline{color:var(--wa,var(--muted))}
+
+/* --- 趣味首页 hero --- */
+.funhero{padding:64px 0 8px;position:relative}
+.funhero h1{font-size:clamp(30px,5.4vw,44px);letter-spacing:.01em;margin:14px 0 12px;position:relative;display:inline-block}
+.funhero .grad{
+  background:linear-gradient(105deg,var(--fearful),var(--sky) 45%,var(--secure) 80%,var(--amber));
+  -webkit-background-clip:text;background-clip:text;color:transparent
+}
+.funhero .spark{position:absolute;top:-8px;right:-26px;font-size:17px;color:var(--amber);animation:twinkle 2.6s ease-in-out infinite}
+@keyframes twinkle{0%,100%{opacity:.35;transform:scale(.85) rotate(0deg)}50%{opacity:1;transform:scale(1.12) rotate(18deg)}}
+.funhero .sub{font-size:15.5px;color:var(--muted);max-width:52ch}
+.funstats{display:flex;gap:10px;margin:26px 0 0;flex-wrap:wrap}
+.funstats span{
+  display:flex;align-items:baseline;gap:7px;padding:9px 15px;border-radius:999px;
+  background:var(--surface);border:1px solid var(--rule-soft);font-size:12.5px;color:var(--muted)
+}
+.funstats b{font-family:var(--mono);font-size:15px;color:var(--ink)}
+
+/* --- 作品卡 --- */
+.workgrid{display:grid;grid-template-columns:1fr 1fr;gap:16px;padding-top:34px}
+@media(max-width:680px){.workgrid{grid-template-columns:1fr}}
+.workcard{
+  position:relative;display:flex;flex-direction:column;gap:13px;
+  background:linear-gradient(160deg,color-mix(in srgb,var(--wa) 9%,var(--surface)),var(--surface) 58%);
+  border:1px solid var(--rule-soft);border-top:2.5px solid var(--wa);border-radius:12px;
+  padding:22px 22px 20px;box-shadow:var(--shadow-1);overflow:hidden;
+  transition:box-shadow .2s var(--ease),transform .2s var(--ease),border-color .2s ease
+}
+.workcard:hover{box-shadow:var(--shadow-3);transform:translateY(-3px);border-color:color-mix(in srgb,var(--wa) 45%,var(--rule))}
+.workcard::after{
+  content:"";position:absolute;top:-46px;right:-46px;width:130px;height:130px;border-radius:50%;
+  background:radial-gradient(circle,color-mix(in srgb,var(--wa) 16%,transparent),transparent 70%);pointer-events:none
+}
+.workcard .wtop{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.workcard .wjp{font-family:var(--mono);font-size:10px;letter-spacing:.1em;color:var(--faint);margin-bottom:4px}
+.workcard h3{font-size:19px}
+.workcard .wtag{
+  font-family:var(--mono);font-size:10px;letter-spacing:.12em;text-transform:uppercase;
+  color:var(--wa);border:1px solid color-mix(in srgb,var(--wa) 55%,transparent);border-radius:999px;padding:3px 10px;white-space:nowrap
+}
+.workcard .desc{font-size:13.5px;color:var(--ink-2);line-height:1.7}
+.workcard .wroster{display:flex;flex-wrap:wrap;gap:7px 13px;margin-top:2px}
+.workcard .wfoot{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:auto;padding-top:10px}
+.workcard .facts{display:flex;gap:12px;font-family:var(--mono);font-size:11px;color:var(--faint)}
+.workcard .wbtn{background:var(--wa);border-color:var(--wa);padding:10px 22px;border-radius:999px;font-size:14px}
+
+/* --- 角色头像：Bangumi 引用 + 首字徽章兜底 --- */
+.cav{
+  position:relative;width:30px;height:30px;flex:none;border-radius:50%;overflow:hidden;
+  border:1.5px solid color-mix(in srgb,var(--cc) 60%,transparent);
+  background:color-mix(in srgb,var(--cc) 14%,var(--surface-2));display:inline-grid;place-items:center;vertical-align:middle
+}
+.cav i{font-style:normal;font-family:var(--serif);font-weight:600;font-size:13px;color:var(--cc);line-height:1}
+.cav img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:top center}
+.cav.sm{width:26px;height:26px}
+.cav.sm i{font-size:11.5px}
+.cav.lg{width:92px;height:92px;border-width:2.5px;border-radius:16px}
+.cav.lg i{font-size:38px}
+@media(max-width:560px){.cav.lg{width:72px;height:72px}.cav.lg i{font-size:30px}}
+
+/* --- 角色档案卡（报告页） --- */
+.chero{
+  display:grid;grid-template-columns:auto 1fr;gap:20px;align-items:start;
+  background:linear-gradient(150deg,color-mix(in srgb,var(--cc) 10%,var(--surface)),var(--surface) 55%);
+  border:1px solid var(--rule-soft);border-left:3px solid var(--cc);border-radius:12px;
+  padding:24px 26px;box-shadow:var(--shadow-2)
+}
+@media(max-width:560px){.chero{grid-template-columns:1fr;gap:14px}}
+.chero .cname{font-family:var(--serif);font-size:22px;font-weight:600;color:var(--cc)}
+.chero .cname span{font-family:var(--mono);font-size:12px;color:var(--muted);font-weight:400;letter-spacing:.05em;margin-left:6px}
+.chero .ctagline{font-size:13px;color:var(--muted);margin:3px 0 12px}
+.chero .cplus{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:15px}
+.chero .cplus span{
+  font-size:12px;padding:4px 12px;border-radius:999px;color:var(--cc);
+  background:color-mix(in srgb,var(--cc) 11%,transparent);
+  border:1px solid color-mix(in srgb,var(--cc) 32%,transparent)
+}
+.chero .prose p{font-size:14.5px}
+.chero .clinks{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:16px}
+.chero .clinks .wiki{
+  font-family:var(--mono);font-size:11.5px;text-decoration:none;color:var(--cc);
+  border:1px solid color-mix(in srgb,var(--cc) 40%,transparent);border-radius:999px;padding:5px 13px;
+  transition:background .16s ease
+}
+.chero .clinks .wiki:hover{background:color-mix(in srgb,var(--cc) 12%,transparent)}
+
+.funentry{
+  width:100%;text-align:left;display:grid;grid-template-columns:1fr auto;gap:18px;align-items:center;
+  background:var(--surface);border:1px solid var(--rule-soft);border-radius:5px;padding:22px 24px;
+  box-shadow:var(--shadow-1);position:relative;overflow:hidden;
+  transition:box-shadow .2s var(--ease),transform .2s var(--ease),border-color .2s ease
+}
+.funentry::before{
+  content:"";position:absolute;top:0;left:0;right:0;height:2px;
+  background:linear-gradient(90deg,var(--fearful),var(--sky),var(--secure),var(--amber))
+}
+.funentry:hover{box-shadow:var(--shadow-3);transform:translateY(-2px);border-color:var(--rule)}
+.funentry h3{font-size:18px;margin:7px 0 6px}
+.funentry .desc{font-size:14px;color:var(--ink-2);max-width:52ch}
+.funentry .works{display:flex;gap:8px 16px;flex-wrap:wrap;margin-top:13px;font-family:var(--mono);font-size:11px;color:var(--muted)}
+.funentry .works span{display:inline-flex;align-items:center;gap:6px}
+.funentry .works i{width:7px;height:7px;border-radius:50%;flex:none}
+.funentry .arrow{font-family:var(--mono);font-size:18px;color:var(--faint)}
+
+.scalecard.fun{border-top:2px solid var(--wa)}
+.scalecard.fun .tag.work{border-color:var(--wa);color:var(--wa)}
+.roster{display:flex;flex-wrap:wrap;gap:6px 13px;margin-top:12px}
+.rchip{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)}
+.rchip i{width:7px;height:7px;border-radius:50%;flex:none}
+
+/* 全员相似度排行 */
+.simlist{display:flex;flex-direction:column;gap:9px}
+.simrow{
+  display:grid;grid-template-columns:auto minmax(128px,auto) 1fr 48px;gap:14px;align-items:center;
+  padding:11px 14px;background:var(--surface-2);border-radius:4px;border-left:2px solid var(--cc)
+}
+.simrow .srank{font-family:var(--mono);font-size:10px;color:var(--faint);font-variant-numeric:tabular-nums}
+.simrow .sname{display:flex;flex-direction:column;line-height:1.35;min-width:0}
+.simrow .sname b{font-size:14.5px}
+.simrow .sname em{font-style:normal;font-size:11px;color:var(--faint)}
+.simrow .sbar{height:10px;border-radius:3px;background:var(--surface);border:1px solid var(--rule-soft);overflow:hidden}
+.simrow .sbar i{display:block;height:100%;background:var(--cc);opacity:.82;border-radius:2px}
+.simrow .spct{font-family:var(--mono);font-size:13px;text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}
+.simrow.top{background:color-mix(in srgb,var(--cc) 9%,var(--surface-2))}
+.simrow.top .sname b{color:var(--cc)}
+.simrow.top .spct{color:var(--cc);font-weight:600}
+@media(max-width:560px){
+  .simrow{grid-template-columns:auto 1fr 48px}
+  .simrow .sbar{grid-column:1/4}
+}
+
+/* 你 vs 角色的逐维对照条 */
+.duolist{display:flex;flex-direction:column;gap:16px;margin-bottom:20px}
+.duo .dtop{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:7px}
+.duo .dn{font-size:14px;font-weight:600}
+.duo .dv{font-family:var(--mono);font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+.duo .dtrack{position:relative;height:9px;border-radius:3px;background:var(--surface-2);border:1px solid var(--rule-soft)}
+.duo .du{position:absolute;top:0;bottom:0;left:0;border-radius:2px;opacity:.8}
+.duo .dc{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--ink);border-radius:1px;transform:translateX(-1px)}
+.duolegend{display:flex;gap:18px;font-family:var(--mono);font-size:11px;color:var(--muted);margin-top:2px}
+.duolegend span{display:inline-flex;align-items:center;gap:6px}
+.duolegend .lu{width:14px;height:8px;border-radius:2px;background:var(--muted);opacity:.55}
+.duolegend .lc{width:2px;height:12px;background:var(--ink)}
 
 /* ---------------- site footer ---------------- */
 #sitefoot{
