@@ -184,6 +184,7 @@
               '<div>' +
                 '<div class="meta"><h3>' + esc(S.name) + '</h3><span class="tag">' + esc(S.short) + '</span>' +
                   (n ? '<span class="tag" style="border-color:var(--accent);color:var(--accent)">已测 ' + n + ' 次</span>' : "") +
+                  (S.experimental ? '<span class="tag warn">未验证</span>' : "") +
                 '</div>' +
                 '<p class="desc">' + S.blurb + '</p>' +
                 '<div class="facts"><span>' + S.items.length + ' 题</span><span>' + S.minutes + ' 分钟</span><span>' + S.domain + '</span></div>' +
