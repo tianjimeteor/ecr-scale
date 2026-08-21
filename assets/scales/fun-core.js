@@ -5,12 +5,15 @@
  *  这是娱乐向内容，不是心理测量。维度选取与角色坐标均为
  *  本站主观设定，没有任何学术依据。
  *
- *  模型：受测者在 N 个维度上作答取均值（1–5），与每位角色的
- *  设定坐标算欧氏距离（RMS），映射为 0–100 的相似度：
- *      sim = 100 × (1 − rms / 4)
- *  rms 的理论最大值是 4（每一维都差满 4 分），因此相似度
- *  永远落在 0–100 之间，且「每维平均差 1 分 ≈ 75%」，
- *  数字的含义是可以口算还原的。
+ *  模型（v2 双因子）：受测者在 N 个维度上作答取均值（1–5），
+ *  与每位角色的设定坐标算两个互补的贴近度再加权：
+ *    - 水平贴近 simLevel = 1 − rms/4     （分数绝对位置像不像）
+ *    - 形状贴近 simShape = (pearson + 1)/2（剖面起伏的模式像不像）
+ *    sim = 100 × (0.65·simLevel + 0.35·simShape)
+ *  引入形状项的原因：作答有宽松/严格倾向的人整体分数会齐涨齐落，
+ *  只看距离会被这种反应风格带偏；剖面相关对整体抬高/压低不敏感，
+ *  抓的是「哪强哪弱」的模式。两项都为满时 sim = 100。
+ *  用户作答完全拉平（无起伏）时相关无定义，形状项记 0.5（中性）。
  *
  *  头像：不在仓库里存任何原作图像。角色配置了 bgm（Bangumi
  *  角色 id）时，经由番组计划的公开 API 引用外部图片；加载失败
@@ -64,13 +67,28 @@ window.FUN = window.FUN || {};
     const ITEMS = interleave(cfg);
 
     function similarity(scores, ch) {
-      let ss = 0;
+      const n = DIMS.length;
+      let ss = 0, su = 0, sc = 0;
       DIMS.forEach(function (d) {
         const diff = scores[d.key] - ch.vec[d.key];
         ss += diff * diff;
+        su += scores[d.key]; sc += ch.vec[d.key];
       });
-      const rms = Math.sqrt(ss / DIMS.length);
-      return Math.max(0, Math.round(100 * (1 - rms / 4)));
+      const mu = su / n, mc = sc / n;
+      let num = 0, du = 0, dc = 0;
+      DIMS.forEach(function (d) {
+        const a = scores[d.key] - mu, b = ch.vec[d.key] - mc;
+        num += a * b; du += a * a; dc += b * b;
+      });
+      const simLevel = 1 - Math.sqrt(ss / n) / 4;
+      const r = (du > 1e-9 && dc > 1e-9) ? num / Math.sqrt(du * dc) : 0;
+      const simShape = (r + 1) / 2;
+      return Math.max(0, Math.round(100 * (0.65 * simLevel + 0.35 * simShape)));
+    }
+
+    /* 二次元味的契合评级：S/A/B/C */
+    function rating(sim) {
+      return sim >= 85 ? "S" : sim >= 75 ? "A" : sim >= 65 ? "B" : "C";
     }
 
     function ranked(scores) {
@@ -159,9 +177,17 @@ window.FUN = window.FUN || {};
             avatar(e.c, "sm") +
             '<span class="sname"><b>' + H.esc(e.c.name) + '</b><em>' + H.esc(e.c.tag) + '</em></span>' +
             '<span class="sbar"><i style="width:' + e.sim + '%"></i></span>' +
-            '<span class="spct">' + e.sim + '%</span>' +
+            '<span class="spct">' + e.sim + '%<u>' + rating(e.sim) + '</u></span>' +
           '</div>';
         }).join('') + '</div>';
+
+        /* 匹配置信度：第一与第二名的差距 */
+        const gap01 = top.sim - second.sim;
+        const conf = gap01 >= 6
+          ? '第一名领先第二名 ' + gap01 + ' 个百分点，这次匹配的<strong>区分度很高</strong>——你落在' + H.esc(ch.name) + '的坐标附近，不是勉强归类。'
+          : gap01 >= 3
+            ? '第一名领先第二名 ' + gap01 + ' 个百分点，区分度中等：' + H.esc(ch.name) + '是最贴的，但' + H.esc(second.c.name) + '也不远。'
+            : '前两名只差 ' + gap01 + ' 个百分点——' + H.esc(ch.name) + '和' + H.esc(second.c.name) + '<strong>势均力敌</strong>，两份画像都值得读。';
 
         /* --- 角色档案卡：头像 + 优点 + 画像 + 百科传送门 --- */
         const links = [];
@@ -169,7 +195,10 @@ window.FUN = window.FUN || {};
         if (ch.bgm) links.push('<a class="wiki" href="https://bangumi.tv/character/' + ch.bgm + '" target="_blank" rel="noopener">Bangumi ↗</a>');
         const heroHtml =
           '<div class="chero" style="--cc:' + ch.color + '">' +
-            avatar(ch, "lg") +
+            '<div class="cava">' + avatar(ch, "lg") +
+              '<span class="crate r' + rating(top.sim) + '" title="契合评级">' + rating(top.sim) + '</span>' +
+              '<span class="csim">' + top.sim + '%</span>' +
+            '</div>' +
             '<div class="cmain">' +
               '<div class="cname">' + H.esc(ch.name) + ' <span>' + H.esc(ch.en) + '</span></div>' +
               '<div class="ctagline">' + H.esc(ch.tag) + '</div>' +
@@ -219,8 +248,8 @@ window.FUN = window.FUN || {};
           {
             eyebrow: cfg.work,
             title: "角色相似度排行",
-            lead: "把你在 " + DIMS.length + " 个维度上的位置，与每位角色的设定坐标逐一对比，距离越近相似度越高。<b>角色坐标是本站的主观设定</b>，娱乐向，别太较真。",
-            html: simHtml
+            lead: "相似度由两部分加权：<b>水平贴近</b>（分数的绝对位置像不像）占 65%，<b>剖面形状</b>（哪强哪弱的模式像不像）占 35%——后者能抵消打分整体偏高或偏低的作答风格。评级：S ≥ 85，A ≥ 75，B ≥ 65。<b>角色坐标是本站的主观设定</b>，娱乐向，别太较真。",
+            html: simHtml + '<p class="mdesc" style="margin-top:14px">' + conf + '</p>'
           },
           {
             eyebrow: "最像的是",

@@ -509,6 +509,15 @@ body.funmode .rhead .styleline{color:var(--wa,var(--muted))}
   padding:24px 26px;box-shadow:var(--shadow-2)
 }
 @media(max-width:560px){.chero{grid-template-columns:1fr;gap:14px}}
+.chero .cava{display:flex;flex-direction:column;align-items:center;gap:8px}
+.chero .crate{
+  font-family:var(--mono);font-weight:700;font-size:22px;line-height:1;
+  width:40px;height:40px;display:grid;place-items:center;border-radius:12px;
+  color:var(--cc);background:color-mix(in srgb,var(--cc) 13%,transparent);
+  border:1.5px solid color-mix(in srgb,var(--cc) 45%,transparent);margin-top:2px
+}
+.chero .crate.rS{box-shadow:0 0 14px color-mix(in srgb,var(--cc) 40%,transparent)}
+.chero .csim{font-family:var(--mono);font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
 .chero .cname{font-family:var(--serif);font-size:22px;font-weight:600;color:var(--cc)}
 .chero .cname span{font-family:var(--mono);font-size:12px;color:var(--muted);font-weight:400;letter-spacing:.05em;margin-left:6px}
 .chero .ctagline{font-size:13px;color:var(--muted);margin:3px 0 12px}
@@ -563,7 +572,8 @@ body.funmode .rhead .styleline{color:var(--wa,var(--muted))}
 .simrow .sname em{font-style:normal;font-size:11px;color:var(--faint)}
 .simrow .sbar{height:10px;border-radius:3px;background:var(--surface);border:1px solid var(--rule-soft);overflow:hidden}
 .simrow .sbar i{display:block;height:100%;background:var(--cc);opacity:.82;border-radius:2px}
-.simrow .spct{font-family:var(--mono);font-size:13px;text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}
+.simrow .spct{font-family:var(--mono);font-size:13px;text-align:right;color:var(--muted);font-variant-numeric:tabular-nums;display:flex;flex-direction:column;align-items:flex-end;line-height:1.25}
+.simrow .spct u{text-decoration:none;font-size:9.5px;letter-spacing:.1em;color:var(--faint)}
 .simrow.top{background:color-mix(in srgb,var(--cc) 9%,var(--surface-2))}
 .simrow.top .sname b{color:var(--cc)}
 .simrow.top .spct{color:var(--cc);font-weight:600}
