@@ -658,44 +658,63 @@
     return '<span style="color:var(--faint)"> ' + (d > 0 ? "↑" : "↓") + Math.abs(d).toFixed(2) + "</span>";
   }
 
-  /* 趋势图：x = 第几次，y = 1..7 */
+  /* 趋势图：x = 第几次，y = 各维度的共同量程
+   * 维度可能没有常模（如 OEJTS），也可能量程不是 1..points，两者都要兼容 */
   function trendSvg(S, asc) {
-    const W = 660, H = 220, mL = 30, mR = 14, mT = 12, mB = 26;
-    const iw = W - mL - mR, ih = H - mT - mB;
+    const W = 660, HH = 220, mL = 32, mR = 14, mT = 12, mB = 26;
+    const iw = W - mL - mR, ih = HH - mT - mB;
+
+    const lo = Math.min.apply(null, S.dims.map(function (d) { return d.min != null ? d.min : 1; }));
+    const hi = Math.max.apply(null, S.dims.map(function (d) { return d.max != null ? d.max : S.points; }));
+
     const x = function (i) { return mL + (asc.length === 1 ? iw / 2 : iw * i / (asc.length - 1)); };
-    const y = function (v) { return mT + ih * (1 - (v - 1) / (S.points - 1)); };
+    const y = function (v) { return mT + ih * (1 - (v - lo) / (hi - lo)); };
+
+    /* 刻度：量程小的逐格标，量程大的取 5 档 */
+    const ticks = [];
+    if (hi - lo <= 8) {
+      for (let v = lo; v <= hi; v++) ticks.push(v);
+    } else {
+      for (let k = 0; k <= 4; k++) ticks.push(Math.round(lo + (hi - lo) * k / 4));
+    }
 
     let g = "";
-    [1, 2, 3, 4, 5, 6, 7].forEach(function (v) {
+    ticks.forEach(function (v) {
       g += '<line class="gl" x1="' + mL + '" y1="' + y(v) + '" x2="' + (W - mR) + '" y2="' + y(v) + '"/>' +
            '<text class="yl" x="' + (mL - 7) + '" y="' + (y(v) + 3) + '" text-anchor="end">' + v + '</text>';
     });
-    /* 常模带 */
+
+    /* 常模带：只有声明了 norm 的维度才画 */
+    let hasNorm = false;
     S.dims.forEach(function (d) {
+      if (!d.norm) return;
+      hasNorm = true;
       const y1 = y(d.norm.m + 0.5 * d.norm.sd), y2 = y(d.norm.m - 0.5 * d.norm.sd);
       g += '<rect class="nb" x="' + mL + '" y="' + y1 + '" width="' + iw + '" height="' + (y2 - y1) + '" opacity=".55"/>';
     });
+
     /* 线与点 */
     S.dims.forEach(function (d) {
       const pts = asc.map(function (r, i) { return x(i) + "," + y(r.scores[d.key]); });
       g += '<polyline class="ln" points="' + pts.join(" ") + '" stroke="' + d.color + '"/>';
       asc.forEach(function (r, i) {
-        g += '<circle class="pt" cx="' + x(i) + '" cy="' + y(r.scores[d.key]) + '" r="3.6" fill="' + d.color + '"><title>' +
-             d.name + " " + r.scores[d.key].toFixed(2) + " · " + fmtDate(r.at) + '</title></circle>';
+        const v = r.scores[d.key];
+        g += '<circle class="pt" cx="' + x(i) + '" cy="' + y(v) + '" r="3.6" fill="' + d.color + '"><title>' +
+             d.name + " " + (Number.isInteger(v) ? v : v.toFixed(2)) + " · " + fmtDate(r.at) + '</title></circle>';
       });
     });
-    /* x 轴标签：首、末，超过 4 次时中间也标 */
+
     asc.forEach(function (r, i) {
       const showIt = i === 0 || i === asc.length - 1 || asc.length <= 4;
-      if (showIt) g += '<text class="xl" x="' + x(i) + '" y="' + (H - 8) + '" text-anchor="middle">' + fmtDay(r.at) + '</text>';
+      if (showIt) g += '<text class="xl" x="' + x(i) + '" y="' + (HH - 8) + '" text-anchor="middle">' + fmtDay(r.at) + '</text>';
     });
 
     return '<div class="tlegend">' +
-        S.dims.map(function (d) { return '<span><i style="background:' + d.color + '"></i>' + esc(d.name) + '</span>'; }).join("") +
-        '<span><i style="background:var(--surface-3)"></i>常模区间</span>' +
+        S.dims.map(function (d) { return '<span><i style="background:' + d.color + '"></i>' + esc(d.short || d.name) + '</span>'; }).join("") +
+        (hasNorm ? '<span><i style="background:var(--surface-3)"></i>常模区间</span>' : "") +
         '<span style="margin-left:auto;color:var(--faint)">' + esc(S.short) + ' · ' + asc.length + ' 次</span>' +
       '</div>' +
-      '<svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="' + esc(S.short) + '两个维度随时间的变化趋势">' + g + '</svg>';
+      '<svg viewBox="0 0 ' + W + " " + HH + '" role="img" aria-label="' + esc(S.short) + '各维度随时间的变化趋势">' + g + '</svg>';
   }
 
   /* ============ 启动 ============ */
