@@ -156,6 +156,8 @@ const DIMTEXT={
     points: 7,
     perPage: 6,
     anchors: { low: "完全不同意", mid: "中立", high: "完全同意" },
+    /* 逐点程度标签：全标注量表的信度优于仅标两端（Krosnick & Presser, 2010） */
+    optionLabels: ["完全不同意", "很不同意", "有点不同意", "中立", "有点同意", "很同意", "完全同意"],
     ready: true,
 
     brief: [

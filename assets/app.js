@@ -265,16 +265,21 @@
           '<div class="count" id="counter">' + answered() + ' / ' + S.items.length + ' 已作答</div>' +
         '</div>' +
         '<div class="card">' +
-          '<div class="anchors"><span>1 ' + esc(S.anchors.low) + '</span><span>4 ' + esc(S.anchors.mid) + '</span><span>' + S.points + ' ' + esc(S.anchors.high) + '</span></div>' +
+          (S.optionLabels ? "" : '<div class="anchors"><span>1 ' + esc(S.anchors.low) + '</span><span>4 ' + esc(S.anchors.mid) + '</span><span>' + S.points + ' ' + esc(S.anchors.high) + '</span></div>') +
           '<div id="items">';
       for (let i = start; i < end; i++) {
         let opts = "";
         for (let v = 1; v <= S.points; v++) {
-          opts += '<label><input type="radio" name="q' + i + '" value="' + v + '"' + (ans[i] === v ? " checked" : "") + '><span>' + v + '</span></label>';
+          const lb = S.optionLabels ? S.optionLabels[v - 1] : null;
+          opts += '<label' + (lb ? ' title="' + esc(lb) + '"' : "") + '>' +
+            '<input type="radio" name="q' + i + '" value="' + v + '"' + (ans[i] === v ? " checked" : "") + '>' +
+            '<span class="v">' + v + '</span>' +
+            (lb ? '<span class="lb">' + esc(lb) + '</span>' : "") +
+          '</label>';
         }
         html += '<div class="item" data-i="' + i + '">' +
             '<div class="q"><div class="n">' + pad2(i + 1) + '</div><div class="t">' + esc(S.items[i].t) + '</div></div>' +
-            '<div class="scale">' + opts + '</div>' +
+            '<div class="scale" role="radiogroup">' + opts + '</div>' +
           '</div>';
       }
       html += '</div>' +

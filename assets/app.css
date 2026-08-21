@@ -200,21 +200,37 @@ main{padding-top:var(--bar)}
 .item .q{display:flex;gap:14px;margin-bottom:16px}
 .item .n{font-family:var(--mono);font-size:11.5px;color:var(--faint);padding-top:5px;min-width:24px;font-variant-numeric:tabular-nums}
 .item .t{font-size:16.5px;line-height:1.6}
-.scale{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-left:38px}
+/* 七点全标注：每个选项都有程度文字，而非只标两端。
+   全标注量表的信度高于仅标端点，受测者也不必自行推断中间点含义。 */
+.scale{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;margin-left:38px}
 .scale label{
-  display:grid;place-items:center;padding:9px 0;border:1px solid var(--rule);border-radius:4px;
-  background:var(--surface-2);cursor:pointer;font-family:var(--mono);font-size:12.5px;color:var(--muted);
+  display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:5px;
+  padding:10px 4px 9px;border:1px solid var(--rule);border-radius:5px;
+  background:var(--surface-2);cursor:pointer;text-align:center;
   transition:background .14s ease,border-color .14s ease,color .14s ease
 }
-.scale label:hover{border-color:var(--accent);color:var(--ink)}
+.scale .v{
+  font-family:var(--mono);font-size:12px;line-height:1;color:var(--faint);
+  width:20px;height:20px;display:grid;place-items:center;border-radius:50%;
+  border:1px solid var(--rule);background:var(--surface);transition:inherit
+}
+.scale .lb{font-size:11.5px;line-height:1.35;color:var(--muted);letter-spacing:-.01em}
+.scale label:hover{border-color:var(--accent)}
+.scale label:hover .lb{color:var(--ink)}
 .scale input{position:absolute;opacity:0;width:0;height:0}
-.scale label:has(input:checked){background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.scale label:has(input:checked){background:var(--accent);border-color:var(--accent)}
+.scale label:has(input:checked) .lb{color:var(--accent-ink);font-weight:600}
+.scale label:has(input:checked) .v{
+  background:var(--accent-ink);color:var(--accent);border-color:transparent;font-weight:700
+}
 .scale label:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:2px}
 .item.unanswered{background:linear-gradient(90deg,var(--anx-soft),transparent 60%);margin-left:-14px;padding-left:14px;border-radius:4px}
 .nav{display:flex;justify-content:space-between;align-items:center;gap:14px;padding-top:26px;margin-top:8px;border-top:1px solid var(--rule-soft)}
-@media (max-width:520px){
-  .scale{margin-left:0;gap:3px}
-  .scale label{padding:11px 0;font-size:12px}
+@media (max-width:620px){
+  .scale{grid-template-columns:1fr;margin-left:0;gap:6px}
+  .scale label{flex-direction:row;justify-content:flex-start;gap:11px;padding:11px 14px;text-align:left}
+  .scale .lb{font-size:14px}
+  .scale .v{flex:none}
   .item .q{gap:10px}
 }
 
