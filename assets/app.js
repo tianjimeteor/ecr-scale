@@ -270,17 +270,30 @@
       for (let i = start; i < end; i++) {
         let opts = "";
         for (let v = 1; v <= S.points; v++) {
-          const lb = S.optionLabels ? S.optionLabels[v - 1] : null;
+          const lb = S.itemFormat === "bipolar"
+            ? (S.bipolarLabels ? S.bipolarLabels[v - 1] : null)
+            : (S.optionLabels ? S.optionLabels[v - 1] : null);
           opts += '<label' + (lb ? ' title="' + esc(lb) + '"' : "") + '>' +
             '<input type="radio" name="q' + i + '" value="' + v + '"' + (ans[i] === v ? " checked" : "") + '>' +
             '<span class="v">' + v + '</span>' +
             (lb ? '<span class="lb">' + esc(lb) + '</span>' : "") +
           '</label>';
         }
-        html += '<div class="item" data-i="' + i + '">' +
-            '<div class="q"><div class="n">' + pad2(i + 1) + '</div><div class="t">' + esc(S.items[i].t) + '</div></div>' +
-            '<div class="scale" role="radiogroup">' + opts + '</div>' +
-          '</div>';
+        const it = S.items[i];
+        if (S.itemFormat === "bipolar") {
+          html += '<div class="item bipolar" data-i="' + i + '">' +
+              '<div class="q"><div class="n">' + pad2(i + 1) + '</div>' +
+                '<div class="poles"><span class="pl">' + esc(it.left) + '</span>' +
+                '<span class="psep">还是</span>' +
+                '<span class="pr">' + esc(it.right) + '</span></div></div>' +
+              '<div class="scale bp" role="radiogroup">' + opts + '</div>' +
+            '</div>';
+        } else {
+          html += '<div class="item" data-i="' + i + '">' +
+              '<div class="q"><div class="n">' + pad2(i + 1) + '</div><div class="t">' + esc(it.t) + '</div></div>' +
+              '<div class="scale" role="radiogroup">' + opts + '</div>' +
+            '</div>';
+        }
       }
       html += '</div>' +
           '<div class="nav">' +
@@ -339,6 +352,101 @@
     }
   }
 
+  /* ============ 通用渲染件 ============ */
+  /* 供量表模块拼装报告分节；引擎本身不知道任何量表的内容结构 */
+  const H = {
+    esc: esc,
+    pad2: pad2,
+    /* 值在量程内的百分比 */
+    pos: function (v, min, max) { return (v - min) / (max - min) * 100; },
+
+    prose: function (paras) {
+      return '<div class="prose">' + paras.map(function (p) { return "<p>" + p + "</p>"; }).join("") + '</div>';
+    },
+
+    list: function (arr) {
+      return '<div class="needs">' + arr.map(function (t, i) {
+        return '<div class="need"><div class="k">' + pad2(i + 1) + '</div><div class="b">' + t + '</div></div>';
+      }).join("") + '</div>';
+    },
+
+    compare: function (pairs, lhead, rhead) {
+      return '<div class="cmp">' +
+        '<div class="head"><div class="lab">' + esc(lhead) + '</div><div class="lab" style="padding-left:22px">' + esc(rhead) + '</div></div>' +
+        pairs.map(function (p) {
+          return '<div class="row">' +
+            '<div class="c l"><div class="lab">' + esc(lhead) + '</div><div class="v">「' + p[0] + '」</div></div>' +
+            '<div class="c r"><div class="lab">' + esc(rhead) + '</div><div class="v">' + p[1] + '</div></div></div>';
+        }).join("") + '</div>';
+    },
+
+    /* groups: [{name, color, rows:[{t, rev, raw, s}]}] */
+    evidence: function (groups) {
+      return '<div class="evid">' + groups.map(function (g) {
+        return '<div class="eyebrow" style="margin:4px 0 2px;color:' + g.color + '">' + esc(g.name) + '</div>' +
+          g.rows.map(function (o) {
+            return '<div class="ev" style="border-left-color:' + g.color + '">' +
+              '<div class="txt">' + esc(o.t) + (o.rev ? ' <em>（反向题）</em>' : "") + '</div>' +
+              '<div class="sc">你答 ' + o.raw + " → 计 " + o.s + '</div></div>';
+          }).join("");
+      }).join("") + '</div>';
+    },
+
+    /* 二维象限定位图（需要 S.quadrants） */
+    quadrant: function (S, scores, styleKey, prevScores, prevStyleKey) {
+      const dx = S.dims[1], dy = S.dims[0];
+      const xmin = dx.min != null ? dx.min : 1, xmax = dx.max != null ? dx.max : S.points;
+      const ymin = dy.min != null ? dy.min : 1, ymax = dy.max != null ? dy.max : S.points;
+      const px = H.pos(scores[dx.key], xmin, xmax), py = H.pos(scores[dy.key], ymin, ymax);
+      const col = S.styles[styleKey].color;
+      const quads = S.quadrants.map(function (q) {
+        const qs = S.styles[q.key], on = q.key === styleKey;
+        return '<div class="quad' + (on ? " on" : "") + '" style="' + q.y + ':0;' + q.x + ':0;color:' + qs.color +
+          (on ? ';background:color-mix(in srgb,' + qs.color + ' 11%,transparent)' : "") + '">' +
+          '<b' + (on ? ' style="color:' + qs.color + '"' : "") + '>' + esc(qs.name) + '</b><i>' + esc(qs.tag) + '</i></div>';
+      }).join("");
+      return '<div class="plot-wrap"><div class="plot" style="color:' + col + '">' + quads +
+          '<div class="axis ax-h"></div><div class="axis ax-v"></div>' +
+          (prevScores ? '<div class="pin ghost" style="background:' + S.styles[prevStyleKey].color +
+            ';left:' + H.pos(prevScores[dx.key], xmin, xmax) + '%;bottom:' + H.pos(prevScores[dy.key], ymin, ymax) + '%"></div>' : "") +
+          '<div class="cross" id="cx" style="height:1px;left:0;width:0"></div>' +
+          '<div class="cross" id="cy" style="width:1px;bottom:0;height:0"></div>' +
+          '<div class="pin" id="pin" data-x="' + px + '" data-y="' + py + '" style="background:' + col + ';left:50%;bottom:50%"></div>' +
+        '</div><div class="axlabel">← ' + esc(dx.name) + ' →</div></div>';
+    },
+
+    /* 双极量表条：以中点为界向两侧偏移 */
+    dichotomy: function (S, scores) {
+      return '<div class="dich">' + S.dims.map(function (d) {
+        const min = d.min, max = d.max, mid = (min + max) / 2;
+        const v = scores[d.key];
+        const toHigh = v > mid;
+        const frac = Math.abs(v - mid) / ((max - min) / 2) * 50;
+        return '<div class="drow">' +
+          '<span class="dp lo' + (toHigh ? "" : " win") + '">' + esc(d.poles.low) + '</span>' +
+          '<span class="dbar"><i class="mid"></i>' +
+            '<i class="fillbar" style="' + (toHigh ? "left:50%" : "right:50%") + ';width:' + frac + '%;background:' + d.color + '"></i>' +
+          '</span>' +
+          '<span class="dp hi' + (toHigh ? " win" : "") + '">' + esc(d.poles.high) + '</span>' +
+          '<span class="dnum">' + v + '</span>' +
+        '</div>';
+      }).join("") + '</div>';
+    },
+
+    /* N 维剖面：按分数排序的横条 */
+    profile: function (dims, scores, min, max) {
+      const sorted = dims.slice().sort(function (x, y) { return scores[y.key] - scores[x.key]; });
+      return '<div class="prof">' + sorted.map(function (d, i) {
+        const w = H.pos(scores[d.key], min, max);
+        return '<div class="prow' + (i < 2 ? " top" : "") + '">' +
+          '<span class="pname">' + esc(d.name) + '<em>' + esc(d.en) + '</em></span>' +
+          '<span class="pbar"><i style="width:' + w + '%;background:' + d.color + '"></i></span>' +
+          '<span class="pnum">' + scores[d.key].toFixed(1) + '</span>' +
+        '</div>';
+      }).join("") + '</div>';
+    }
+  };
+
   /* ============ 视图：报告 ============ */
   function viewReport(args) {
     const rec = store.get(args[0]);
@@ -348,58 +456,64 @@
 
     const r = S.score(rec.ans);
     const St = S.styles[rec.style];
-    const dimA = S.dims[0], dimV = S.dims[1];
 
-    /* 上一次同量表记录，用于对比 */
     const hist = store.forScale(S.id);
     const myIdx = hist.findIndex(function (x) { return x.id === rec.id; });
     const prev = myIdx > 0 ? hist[myIdx - 1] : null;
 
-    const band = function (d) {
-      const lo = pct(d.norm.m - 0.5 * d.norm.sd), hi = pct(d.norm.m + 0.5 * d.norm.sd);
-      return { l: lo, w: hi - lo };
-    };
-    const ba = band(dimA), bv = band(dimV);
-
-    const deltaTag = function (now, before, dimName) {
-      if (before == null) return "";
-      const d = now - before;
-      if (Math.abs(d) < 0.005) return '<span class="delta">较上次持平</span>';
-      const up = d > 0;
-      return '<span class="delta">较上次 ' + (up ? "↑" : "↓") + " " + Math.abs(d).toFixed(2) + '</span>';
-    };
-
-    const top = function (arr) {
-      return arr.slice().sort(function (x, y) { return y.s - x.s; }).slice(0, 3);
-    };
-    const evRow = function (o, cls) {
-      return '<div class="ev ' + cls + '"><div class="txt">' + esc(o.t) +
-        (o.rev ? ' <em>（反向题）</em>' : "") + '</div>' +
-        '<div class="sc">你答 ' + o.raw + " → 计 " + o.s + '</div></div>';
-    };
-
-    const meter = function (d, val, prevVal, b, lvIdx) {
-      const dt = S.dimtext[d.key][lvIdx];
+    /* --- 维度量尺：有常模的画常模带，没有的只画量程 --- */
+    const meters = S.dims.map(function (d) {
+      const min = d.min != null ? d.min : 1, max = d.max != null ? d.max : S.points;
+      const val = r.scores[d.key];
+      const prevVal = prev ? prev.scores[d.key] : null;
+      let delta = "";
+      if (prevVal != null) {
+        const dv = val - prevVal;
+        delta = Math.abs(dv) < 0.005
+          ? '<span class="delta">较上次持平</span>'
+          : '<span class="delta">较上次 ' + (dv > 0 ? "↑" : "↓") + " " + Math.abs(dv).toFixed(2) + '</span>';
+      }
+      let band = "";
+      let foot = '<span>' + min + '</span><span></span><span>' + max + '</span>';
+      let desc = "";
+      if (d.norm) {
+        const lo = H.pos(d.norm.m - 0.5 * d.norm.sd, min, max);
+        const hi = H.pos(d.norm.m + 0.5 * d.norm.sd, min, max);
+        band = '<div class="norm" style="left:' + lo + '%;width:' + (hi - lo) + '%"></div>';
+        foot = '<span>' + min + '</span><span>灰色区间 = 一般人群常模范围 (' +
+          (d.norm.m - 0.5 * d.norm.sd).toFixed(1) + "–" + (d.norm.m + 0.5 * d.norm.sd).toFixed(1) +
+          ')</span><span>' + max + '</span>';
+      }
+      if (S.dimtext && S.dimtext[d.key]) {
+        const t = S.dimtext[d.key][S.level(val, d.key)];
+        desc = '<p class="mdesc"><strong>' + esc(t[0]) + '。</strong>' + esc(t[1]) + " " + delta + '</p>';
+      } else if (delta) {
+        desc = '<p class="mdesc">' + (d.gloss ? esc(d.gloss) + " " : "") + delta + '</p>';
+      } else if (d.gloss) {
+        desc = '<p class="mdesc">' + esc(d.gloss) + '</p>';
+      }
       return '<div class="meter">' +
-        '<div class="mtop">' +
-          '<span class="mname">' + esc(d.name) + ' <span>' + esc(d.en) + '</span></span>' +
-          '<span class="mval" style="color:' + d.color + '">' + val.toFixed(2) + '<small> / ' + S.points + '</small></span>' +
-        '</div>' +
-        '<div class="track"><div class="norm" style="left:' + b.l + '%;width:' + b.w + '%"></div>' +
-          '<div class="fill" data-w="' + pct(val) + '" style="background:' + d.color + '"></div></div>' +
-        '<div class="mfoot"><span>1</span>' +
-          '<span>灰色区间 = 一般人群常模范围 (' + (d.norm.m - 0.5 * d.norm.sd).toFixed(1) + "–" + (d.norm.m + 0.5 * d.norm.sd).toFixed(1) + ')</span>' +
-          '<span>' + S.points + '</span></div>' +
-        '<p class="mdesc"><strong>' + esc(dt[0]) + '。</strong>' + esc(dt[1]) + " " + deltaTag(val, prevVal) + '</p>' +
-      '</div>';
-    };
-
-    const quadHtml = S.quadrants.map(function (q) {
-      const qs = S.styles[q.key], on = q.key === rec.style;
-      return '<div class="quad' + (on ? " on" : "") + '" style="' + q.y + ':0;' + q.x + ':0;color:' + qs.color +
-        (on ? ';background:color-mix(in srgb,' + qs.color + ' 11%,transparent)' : "") + '">' +
-        '<b' + (on ? ' style="color:' + qs.color + '"' : "") + '>' + esc(qs.name) + '</b><i>' + esc(qs.tag) + '</i></div>';
+        '<div class="mtop"><span class="mname">' + esc(d.name) + ' <span>' + esc(d.en) + '</span></span>' +
+        '<span class="mval" style="color:' + d.color + '">' + (Number.isInteger(val) ? val : val.toFixed(2)) +
+          '<small> / ' + max + '</small></span></div>' +
+        '<div class="track">' + band + '<div class="fill" data-w="' + H.pos(val, min, max) + '" style="background:' + d.color + '"></div></div>' +
+        '<div class="mfoot">' + foot + '</div>' + desc + '</div>';
     }).join("");
+
+    /* --- 量表自己提供的分节 --- */
+    const ctx = { rec: rec, S: S, r: r, St: St, prev: prev, H: H };
+    const sections = (S.sections ? S.sections(ctx) : []).map(function (s) {
+      return '<section class="sec reveal">' +
+        (s.eyebrow ? '<div class="eyebrow">' + esc(s.eyebrow) + '</div>' : "") +
+        (s.title ? '<h2>' + esc(s.title) + '</h2>' : "") +
+        (s.lead ? '<p class="lead">' + s.lead + '</p>' : "") +
+        '<div' + (s.title || s.eyebrow ? ' style="margin-top:16px"' : "") + '>' + s.html + '</div>' +
+      '</section>';
+    }).join("");
+
+    const disclaimer = (S.disclaimer || []).map(function (d) {
+      return '<b>' + esc(d[0]) + '</b>' + d[1];
+    }).join("<br><br>");
 
     app.innerHTML =
       '<section class="rhead">' +
@@ -407,90 +521,13 @@
           esc(S.short) + ' · ' + esc(St.tag) + '</div>' +
         '<h1>' + esc(St.name) + ' <span style="font-family:var(--mono);font-size:15px;color:var(--muted);letter-spacing:.04em">' + esc(St.en) + '</span></h1>' +
         '<p class="lead" style="color:var(--muted);font-size:14.5px;max-width:56ch;margin-top:8px">' +
-          '测于 ' + fmtDate(rec.at) + (prev ? '，上一次是 ' + fmtDate(prev.at) + '，下方标出了变化。' : '。这是你的第一次记录，再测一次就能看到变化轨迹。') +
+          '测于 ' + fmtDate(rec.at) +
+          (prev ? '，上一次是 ' + fmtDate(prev.at) + '，下方标出了变化。' : '。这是你的第一次记录，再测一次就能看到变化轨迹。') +
         '</p>' +
       '</section>' +
-
-      '<div class="card">' +
-        '<div class="meters">' +
-          meter(dimA, r.scores.a, prev ? prev.scores.a : null, ba, S.level(r.scores.a, "a")) +
-          meter(dimV, r.scores.v, prev ? prev.scores.v : null, bv, S.level(r.scores.v, "v")) +
-        '</div>' +
-      '</div>' +
-
-      '<section class="sec reveal">' +
-        '<div class="eyebrow">二维定位</div>' +
-        '<h2>你在依恋空间中的位置</h2>' +
-        '<p class="lead">横轴为回避，纵轴为焦虑；交叉点是一般人群的平均水平。' +
-          (prev ? '浅色小点是你上一次的位置。' : "") + '</p>' +
-        '<div class="plot-wrap">' +
-          '<div class="plot" style="color:' + St.color + '">' + quadHtml +
-            '<div class="axis ax-h"></div><div class="axis ax-v"></div>' +
-            (prev ? '<div class="pin ghost" style="background:' + S.styles[prev.style].color +
-                    ';left:' + pct(prev.scores.v) + '%;bottom:' + pct(prev.scores.a) + '%"></div>' : "") +
-            '<div class="cross" id="cx" style="height:1px;left:0;width:0"></div>' +
-            '<div class="cross" id="cy" style="width:1px;bottom:0;height:0"></div>' +
-            '<div class="pin" id="pin" style="background:' + St.color + ';left:50%;bottom:50%"></div>' +
-          '</div>' +
-          '<div class="axlabel">← 回避程度 →</div>' +
-        '</div>' +
-      '</section>' +
-
-      '<section class="sec reveal">' +
-        '<div class="eyebrow">关系图景</div><h2>你是怎么理解亲密关系的</h2>' +
-        '<div class="prose" style="margin-top:18px">' + St.portrait.map(function (p) { return "<p>" + p + "</p>"; }).join("") + '</div>' +
-      '</section>' +
-
-      '<section class="sec reveal">' +
-        '<div class="eyebrow">认知与需求的落差</div><h2>你以为你需要的 / 你实际需要的</h2>' +
-        '<p class="lead">依恋模式最典型的特征，是<b>需求的表达方式和需求本身错位</b>。左边是这类倾向常见的自我表述，右边是它底下通常真正指向的东西。</p>' +
-        '<div class="cmp">' +
-          '<div class="head"><div class="lab">你会这样说</div><div class="lab" style="padding-left:22px">底下真正的需求</div></div>' +
-          St.believe.map(function (p) {
-            return '<div class="row">' +
-              '<div class="c l"><div class="lab">你会这样说</div><div class="v">「' + p[0] + '」</div></div>' +
-              '<div class="c r"><div class="lab">实际需求</div><div class="v">' + p[1] + '</div></div></div>';
-          }).join("") +
-        '</div>' +
-      '</section>' +
-
-      '<section class="sec reveal">' +
-        '<div class="eyebrow">触发点</div><h2>什么最容易让你的模式启动</h2>' +
-        '<div class="needs" style="margin-top:16px">' +
-          St.triggers.map(function (t, i) {
-            return '<div class="need"><div class="k">' + pad2(i + 1) + '</div><div class="b">' + t + '</div></div>';
-          }).join("") +
-        '</div>' +
-      '</section>' +
-
-      '<section class="sec reveal">' +
-        '<div class="eyebrow">你的原始回应</div><h2>推动分数的具体题目</h2>' +
-        '<p class="lead">这些是你在两个维度上得分最高的条目——比总分更能说明你的模式落在哪里。反向题的计分已换算。</p>' +
-        '<div class="evid">' +
-          '<div class="eyebrow" style="margin:4px 0 2px;color:' + dimA.color + '">' + esc(dimA.name) + '</div>' +
-          top(r.a).map(function (o) { return evRow(o, "a"); }).join("") +
-          '<div class="eyebrow" style="margin:14px 0 2px;color:' + dimV.color + '">' + esc(dimV.name) + '</div>' +
-          top(r.v).map(function (o) { return evRow(o, "v"); }).join("") +
-        '</div>' +
-      '</section>' +
-
-      '<section class="sec reveal">' +
-        '<div class="eyebrow">可以练习的</div><h2>具体的下一步</h2>' +
-        '<div class="needs" style="margin-top:16px">' +
-          St.growth.map(function (g, i) {
-            return '<div class="need"><div class="k">' + pad2(i + 1) + '</div><div class="b">' + g + '</div></div>';
-          }).join("") +
-        '</div>' +
-      '</section>' +
-
-      '<section class="sec reveal">' +
-        '<div class="note">' +
-          '<b>关于这份结果。</b>' + esc(S.short) + ' 测量的是<b>倾向的强弱</b>，不是诊断。分数会随关系对象、生活压力和时间变化——它描述的是「你现在在这个位置」，不是「你就是这种人」。<br><br>' +
-          '<b>常模说明。</b>此处参考区间来自国际社区样本的均值与标准差（焦虑 M=' + dimA.norm.m + '，回避 M=' + dimV.norm.m + '），用于给你的分数一个大致坐标，不构成百分位排名。<br><br>' +
-          '<b>如果结果让你不舒服。</b>看到「高焦虑」或「高回避」时觉得被戳中甚至难受，是很常见的反应。这些模式是在过去真实的关系环境里习得的、当时有效的适应方式。如果亲密关系中的困扰已经明显影响你的日常生活或情绪状态，专业心理咨询能提供的帮助，远比任何一份自测报告更具体。' +
-        '</div>' +
-      '</section>' +
-
+      '<div class="card"><div class="meters">' + meters + '</div></div>' +
+      sections +
+      (disclaimer ? '<section class="sec reveal"><div class="note">' + disclaimer + '</div></section>' : "") +
       '<div class="foot">' +
         '<button class="btn btn-ghost" data-go="history">查看档案</button>' +
         '<button class="btn btn-ghost" data-retest="' + S.id + '">再测一次</button>' +
@@ -498,15 +535,17 @@
         '<span class="hint">本次结果已存入档案。</span>' +
       '</div>';
 
-    /* 动画：量尺与定位点 */
+    /* 动画：量尺充填与象限定位点 */
     requestAnimationFrame(function () {
       setTimeout(function () {
         app.querySelectorAll(".fill").forEach(function (f) { f.style.width = f.dataset.w + "%"; });
-        const px = pct(r.scores.v), py = pct(r.scores.a);
         const pin = $("#pin");
-        pin.style.left = px + "%"; pin.style.bottom = py + "%";
-        $("#cx").style.width = px + "%"; $("#cx").style.bottom = py + "%";
-        $("#cy").style.height = py + "%"; $("#cy").style.left = px + "%";
+        if (pin) {
+          const px = pin.dataset.x, py = pin.dataset.y;
+          pin.style.left = px + "%"; pin.style.bottom = py + "%";
+          $("#cx").style.width = px + "%"; $("#cx").style.bottom = py + "%";
+          $("#cy").style.height = py + "%"; $("#cy").style.left = px + "%";
+        }
       }, 90);
     });
     setRail(1);
@@ -558,8 +597,12 @@
                   '<span class="when">' + fmtDate(r.at) + ' · ' + esc(S.short) + '</span>' +
                 '</button>' +
                 '<span class="nums">' +
-                  '<span><u>焦虑</u>' + r.scores.a.toFixed(2) + arrow(r.scores.a, before && before.scores.a) + '</span>' +
-                  '<span><u>回避</u>' + r.scores.v.toFixed(2) + arrow(r.scores.v, before && before.scores.v) + '</span>' +
+                  (S.historyDims || S.dims).slice(0, 3).map(function (d) {
+                    const v = r.scores[d.key];
+                    const b = before ? before.scores[d.key] : null;
+                    return '<span><u>' + esc(d.short || d.name) + '</u>' +
+                      (Number.isInteger(v) ? v : v.toFixed(2)) + arrow(v, b) + '</span>';
+                  }).join('') +
                 '</span>' +
                 '<button class="del" data-del="' + r.id + '" aria-label="删除这条记录" title="删除">' +
                   '<svg viewBox="0 0 24 24"><path d="M4 7h16M9.5 7V5h5v2M6.5 7l1 12h9l1-12"/></svg>' +

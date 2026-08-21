@@ -121,10 +121,10 @@ const DIMTEXT={
   /* ---------- 维度定义 ---------- */
   /* 常模来自国际社区样本的均值与标准差，用于给分数一个坐标，不构成百分位排名 */
   const DIMS = [
-    { key: "a", name: "依恋焦虑", en: "Anxiety",   color: "var(--anx)", cssvar: "--anx",
+    { key: "a", name: "依恋焦虑", short: "焦虑", en: "Anxiety",   color: "var(--anx)", cssvar: "--anx", min: 1, max: 7,
       norm: { m: 3.56, sd: 1.12 },
       gloss: "关注的是「怕失去」——你有多容易被关系中的不确定牵动。" },
-    { key: "v", name: "依恋回避", en: "Avoidance", color: "var(--avo)", cssvar: "--avo",
+    { key: "v", name: "依恋回避", short: "回避", en: "Avoidance", color: "var(--avo)", cssvar: "--avo", min: 1, max: 7,
       norm: { m: 2.93, sd: 1.07 },
       gloss: "关注的是「怕靠近」——依赖和敞开对你有多大成本。" }
   ];
@@ -197,6 +197,60 @@ const DIMTEXT={
       const hiA = scores.a > DIMS[0].norm.m, hiV = scores.v > DIMS[1].norm.m;
       return QUADRANTS.find(function (q) { return q.hiA === hiA && q.hiV === hiV; }).key;
     },
+
+    /* 报告分节：引擎只负责套版式，内容与选用哪种图全部由量表自己决定 */
+    sections: function (ctx) {
+      const S = ctx.S, r = ctx.r, St = ctx.St, prev = ctx.prev, H = ctx.H;
+      const top = function (arr) {
+        return arr.slice().sort(function (x, y) { return y.s - x.s; }).slice(0, 3);
+      };
+      return [
+        {
+          eyebrow: "二维定位",
+          title: "你在依恋空间中的位置",
+          lead: "横轴为回避，纵轴为焦虑；交叉点是一般人群的平均水平。" +
+                (prev ? "浅色小点是你上一次的位置。" : ""),
+          html: H.quadrant(S, r.scores, ctx.rec.style,
+                           prev ? prev.scores : null, prev ? prev.style : null)
+        },
+        {
+          eyebrow: "关系图景",
+          title: "你是怎么理解亲密关系的",
+          html: H.prose(St.portrait)
+        },
+        {
+          eyebrow: "认知与需求的落差",
+          title: "你以为你需要的 / 你实际需要的",
+          lead: "依恋模式最典型的特征，是<b>需求的表达方式和需求本身错位</b>。左边是这类倾向常见的自我表述，右边是它底下通常真正指向的东西。",
+          html: H.compare(St.believe, "你会这样说", "底下真正的需求")
+        },
+        {
+          eyebrow: "触发点",
+          title: "什么最容易让你的模式启动",
+          html: H.list(St.triggers)
+        },
+        {
+          eyebrow: "你的原始回应",
+          title: "推动分数的具体题目",
+          lead: "这些是你在两个维度上得分最高的条目——比总分更能说明你的模式落在哪里。反向题的计分已换算。",
+          html: H.evidence([
+            { name: DIMS[0].name, color: DIMS[0].color, rows: top(r.a) },
+            { name: DIMS[1].name, color: DIMS[1].color, rows: top(r.v) }
+          ])
+        },
+        {
+          eyebrow: "可以练习的",
+          title: "具体的下一步",
+          html: H.list(St.growth)
+        }
+      ];
+    },
+
+    disclaimer: [
+      ["关于这份结果。", "ECR-R 测量的是<b>倾向的强弱</b>，不是诊断。分数会随关系对象、生活压力和时间变化——它描述的是「你现在在这个位置」，不是「你就是这种人」。"],
+      ["常模说明。", "此处参考区间来自国际社区样本的均值与标准差（焦虑 M=3.56，回避 M=2.93），用于给你的分数一个大致坐标，不构成百分位排名，也不是中国大陆常模。"],
+      ["如果结果让你不舒服。", "看到「高焦虑」或「高回避」时觉得被戳中甚至难受，是很常见的反应。这些模式是在过去真实的关系环境里习得的、当时有效的适应方式。如果亲密关系中的困扰已经明显影响你的日常生活或情绪状态，专业心理咨询能提供的帮助，远比任何一份自测报告更具体。"]
+    ],
 
     /* 结果卡片上的一句话摘要（历史列表用） */
     summarize: function (result) {

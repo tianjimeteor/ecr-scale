@@ -341,6 +341,77 @@ main{padding-top:var(--bar)}
 
 .delta{display:inline-flex;align-items:center;gap:4px;font-family:var(--mono);font-size:11px;padding:1px 6px;border-radius:3px;background:var(--surface-2);color:var(--muted)}
 
+/* ---------------- 双极题型（OEJTS 等） ---------------- */
+/* 左右各一个对立描述，中间五点。受测者选的是「更靠近哪一边」 */
+.item.bipolar .poles{
+  display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:baseline;
+  width:100%;font-size:16px;line-height:1.5
+}
+.item.bipolar .pl{text-align:right;color:var(--ink)}
+.item.bipolar .pr{text-align:left;color:var(--ink)}
+.item.bipolar .psep{font-size:12px;color:var(--faint);font-family:var(--mono);letter-spacing:.08em}
+.scale.bp{grid-template-columns:repeat(5,1fr)}
+.scale.bp label{padding:9px 3px}
+.scale.bp .lb{font-size:11px}
+@media (max-width:620px){
+  .item.bipolar .poles{grid-template-columns:1fr;gap:2px;text-align:left}
+  .item.bipolar .pl,.item.bipolar .pr{text-align:left}
+  .item.bipolar .psep{text-align:left}
+  .scale.bp{grid-template-columns:1fr}
+}
+
+/* ---------------- 双极结果条 ---------------- */
+.dich{display:flex;flex-direction:column;gap:18px}
+.drow{display:grid;grid-template-columns:minmax(66px,auto) 1fr minmax(66px,auto) 34px;gap:12px;align-items:center}
+.dp{font-size:13.5px;color:var(--faint);transition:color .2s ease}
+.dp.lo{text-align:right}
+.dp.hi{text-align:left}
+.dp.win{color:var(--ink);font-weight:600}
+.dbar{position:relative;height:10px;border-radius:3px;background:var(--surface-2);border:1px solid var(--rule-soft);overflow:hidden}
+.dbar .mid{position:absolute;left:50%;top:0;bottom:0;width:1px;background:var(--rule);z-index:2}
+.dbar .fillbar{position:absolute;top:0;bottom:0;border-radius:2px;opacity:.9}
+.dnum{font-family:var(--mono);font-size:12px;color:var(--muted);text-align:right;font-variant-numeric:tabular-nums}
+@media(max-width:560px){
+  .drow{grid-template-columns:1fr 34px;grid-template-areas:"lo num" "bar bar" "hi num";gap:4px 10px}
+  .dp.lo{grid-area:lo;text-align:left}
+  .dp.hi{grid-area:hi;text-align:left}
+  .dbar{grid-area:bar;margin:5px 0}
+  .dnum{grid-area:num}
+}
+
+/* ---------------- N 维剖面条 ---------------- */
+.prof{display:flex;flex-direction:column;gap:11px}
+.prow{display:grid;grid-template-columns:minmax(96px,auto) 1fr 40px;gap:14px;align-items:center}
+.pname{font-size:14.5px;color:var(--ink-2);display:flex;flex-direction:column;line-height:1.25}
+.pname em{font-family:var(--mono);font-size:9.5px;font-style:normal;letter-spacing:.1em;color:var(--faint);text-transform:uppercase}
+.prow.top .pname{color:var(--ink);font-weight:600}
+.pbar{height:12px;border-radius:3px;background:var(--surface-2);border:1px solid var(--rule-soft);overflow:hidden}
+.pbar i{display:block;height:100%;border-radius:2px;opacity:.88;transition:width .8s var(--ease)}
+.prow.top .pbar i{opacity:1}
+.pnum{font-family:var(--mono);font-size:12.5px;color:var(--muted);text-align:right;font-variant-numeric:tabular-nums}
+
+/* ---------------- 功能栈 / 类型代码 ---------------- */
+.typecode{
+  display:inline-flex;gap:3px;font-family:var(--mono);font-size:30px;font-weight:600;
+  letter-spacing:.06em;margin:2px 0 4px
+}
+.typecode span{
+  display:grid;place-items:center;min-width:38px;padding:4px 6px;border-radius:5px;
+  background:var(--surface-2);border:1px solid var(--rule-soft)
+}
+.stack{display:flex;flex-direction:column;gap:9px}
+.srow{
+  display:grid;grid-template-columns:auto minmax(58px,auto) 1fr;gap:14px;align-items:baseline;
+  padding:12px 15px;background:var(--surface-2);border-radius:4px;border-left:2px solid var(--rule)
+}
+.srow .rank{font-family:var(--mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--faint)}
+.srow .fn{font-family:var(--mono);font-size:15px;font-weight:600}
+.srow .fd{font-size:13.5px;color:var(--ink-2);line-height:1.55}
+@media(max-width:560px){
+  .srow{grid-template-columns:auto 1fr;gap:6px 12px}
+  .srow .fd{grid-column:1/3}
+}
+
 /* ---------------- site footer ---------------- */
 #sitefoot{
   border-top:1px solid var(--rule-soft);margin-top:70px;padding:26px 0 0;
